@@ -46,8 +46,12 @@
       </div>
     </div>
 
-    <!-- ROLE SWITCHER & TIMER -->
+    <!-- ROLE SWITCHER, PRE-CHECK & TIMER -->
     <div class="flex items-center gap-3">
+      <button onclick="openPrecheckModal()" class="px-3 py-1.5 rounded-xl bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm active:scale-95">
+        <i data-lucide="video" class="w-3.5 h-3.5 text-purple-400"></i>
+        <span>Pre-Check (Mic & Cam)</span>
+      </button>
       <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 text-xs font-mono">
         <i data-lucide="clock" class="w-4 h-4 text-purple-400"></i>
         <span id="interviewTimer" class="text-white font-bold">24:45</span>
@@ -142,8 +146,8 @@
             <button onclick="resetCode()" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white text-xs font-mono flex items-center gap-1">
               <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset
             </button>
-            <button onclick="evaluateCode()" class="px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 transition-all">
-              <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i> Submit & AI Evaluate
+            <button id="submitEvalBtn" onclick="evaluateCode()" class="px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed text-black font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 transition-all">
+              <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i> <span id="submitEvalText">Submit &amp; Evaluate</span>
             </button>
           </div>
         </div>
@@ -167,34 +171,40 @@ def two_sum(nums: list[int], target: int) -> list[int]:
         <div class="flex items-center justify-between border-b border-white/10 pb-3">
           <div class="flex items-center gap-2">
             <i data-lucide="award" class="w-5 h-5 text-purple-400"></i>
-            <h3 class="text-base font-bold text-white">AI Evaluation Scorecard</h3>
+            <h3 class="text-base font-bold text-white">Evaluation Scorecard</h3>
           </div>
-          <span id="verdictBadge" class="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-bold font-mono">
-            Strong Hire (94/100)
+          <span id="verdictBadge" class="px-3 py-1 rounded-full bg-slate-500/10 text-slate-300 border border-slate-500/30 text-xs font-bold font-mono">
+            Not Evaluated Yet
           </span>
+        </div>
+
+        <div id="apiStatusBanner" class="px-3 py-2 rounded-xl bg-white/[0.03] border border-white/10 text-[11px] text-slate-400 font-mono">
+          Connected mode: sends submissions to <code>/api/evaluate</code> (static AST/rubric mock — code is not executed and no live LLM is connected).
         </div>
 
         <div class="grid grid-cols-3 gap-3 text-center font-mono">
           <div class="p-3 rounded-2xl bg-white/[0.03] border border-white/5">
             <span class="text-[10px] text-slate-400 uppercase">Algorithm Efficiency</span>
-            <div id="algoScore" class="text-xl font-bold text-purple-400 mt-1">96%</div>
+            <div id="algoScore" class="text-xl font-bold text-purple-400 mt-1">—</div>
           </div>
           <div class="p-3 rounded-2xl bg-white/[0.03] border border-white/5">
             <span class="text-[10px] text-slate-400 uppercase">Code Cleanliness</span>
-            <div id="cleanScore" class="text-xl font-bold text-emerald-400 mt-1">92%</div>
+            <div id="cleanScore" class="text-xl font-bold text-emerald-400 mt-1">—</div>
           </div>
           <div class="p-3 rounded-2xl bg-white/[0.03] border border-white/5">
             <span class="text-[10px] text-slate-400 uppercase">Time Complexity</span>
-            <div id="complexityScore" class="text-xl font-bold text-cyan-400 mt-1">O(N)</div>
+            <div id="complexityScore" class="text-sm font-bold text-cyan-400 mt-2">—</div>
           </div>
         </div>
 
         <div class="space-y-2 text-xs">
-          <div class="font-bold text-slate-300">💡 AI Interviewer Observations:</div>
-          <ul id="strengthsList" class="space-y-1 text-slate-300 list-disc list-inside">
-            <li>Optimal single-pass hash map eliminates nested O(N^2) loop.</li>
-            <li>Instant index matching with strict type annotations.</li>
-            <li>Strong verbal problem decomposition and trade-off analysis.</li>
+          <div class="font-bold text-slate-300">Strengths:</div>
+          <ul id="strengthsList" class="space-y-1 text-slate-400 list-disc list-inside">
+            <li>Submit your solution to receive a static rubric evaluation from the backend API.</li>
+          </ul>
+          <div class="font-bold text-slate-300 pt-2">Areas to Improve:</div>
+          <ul id="areasList" class="space-y-1 text-slate-400 list-disc list-inside">
+            <li>No submission evaluated yet.</li>
           </ul>
         </div>
       </div>
@@ -202,8 +212,277 @@ def two_sum(nums: list[int], target: int) -> list[int]:
     </div>
   </main>
 
+  <!-- MICROPHONE & CAMERA PRE-CHECK MODAL -->
+  <div id="precheckModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md hidden transition-all">
+    <div class="glass-card max-w-xl w-full rounded-3xl p-6 border border-white/10 shadow-2xl relative space-y-5">
+      
+      <!-- Modal Header -->
+      <div class="flex items-center justify-between border-b border-white/10 pb-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-purple-600/30 to-purple-900/40 border border-purple-500/30 flex items-center justify-center text-purple-400 shadow-[0_0_20px_rgba(168,85,247,0.3)]">
+            <i data-lucide="sliders" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="text-base font-bold text-white tracking-tight">Interview Pre-Flight Check</h2>
+            <p class="text-xs text-slate-400">Suhbatdan oldin mikrofon, kamera va karnayni tekshiring</p>
+          </div>
+        </div>
+        <button onclick="closePrecheckModal()" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Diagnostic Grid (2 Cols) -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        
+        <!-- 1. CAMERA PREVIEW -->
+        <div class="p-4 rounded-2xl bg-black/50 border border-white/5 flex flex-col justify-between space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-white flex items-center gap-1.5">
+              <i data-lucide="camera" class="w-3.5 h-3.5 text-purple-400"></i> Kamera Sinovi
+            </span>
+            <span id="camStatusBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-white/5">
+              Kutilmoqda
+            </span>
+          </div>
+          <div class="relative w-full h-36 bg-slate-900 rounded-xl overflow-hidden border border-white/10 flex items-center justify-center">
+            <video id="precheckVideo" autoplay playsinline muted class="w-full h-full object-cover hidden"></video>
+            <div id="camPlaceholder" class="text-center p-3">
+              <i data-lucide="video-off" class="w-6 h-6 text-slate-500 mx-auto mb-1"></i>
+              <span class="text-[11px] text-slate-400">Kamera oqimi ulanmagan</span>
+            </div>
+          </div>
+          <button type="button" id="btnToggleCam" onclick="toggleCameraPrecheck()" class="w-full py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all">
+            <i data-lucide="video" class="w-3.5 h-3.5"></i> <span>Kamerani Sinash</span>
+          </button>
+        </div>
+
+        <!-- 2. MICROPHONE & AUDIO METER -->
+        <div class="p-4 rounded-2xl bg-black/50 border border-white/5 flex flex-col justify-between space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-white flex items-center gap-1.5">
+              <i data-lucide="mic" class="w-3.5 h-3.5 text-emerald-400"></i> Ovoz & Mikrofon
+            </span>
+            <span id="micStatusBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-white/5">
+              Kutilmoqda
+            </span>
+          </div>
+          <div class="space-y-3 my-auto">
+            <!-- Decibel VU Meter -->
+            <div>
+              <div class="flex justify-between text-[10px] font-mono text-slate-400 mb-1">
+                <span>Kirish darajasi (VU)</span>
+                <span id="micDbValue">0%</span>
+              </div>
+              <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden border border-white/5">
+                <div id="micMeterBar" class="h-full rounded-full bg-gradient-to-r from-emerald-500 via-yellow-500 to-rose-500 transition-all duration-75 w-0"></div>
+              </div>
+            </div>
+
+            <!-- Speaker Audio Test -->
+            <div class="pt-2 border-t border-white/5">
+              <div class="flex justify-between items-center">
+                <span class="text-[11px] text-slate-400">Karnay / Ovoz signali:</span>
+                <button type="button" onclick="playTestTone()" class="px-2.5 py-1 rounded-lg bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 text-[11px] font-semibold flex items-center gap-1 border border-purple-500/30 transition-all active:scale-95">
+                  <i data-lucide="volume-2" class="w-3 h-3"></i> Ovozni Eshitish
+                </button>
+              </div>
+            </div>
+          </div>
+          <button type="button" id="btnToggleMic" onclick="toggleMicrophonePrecheck()" class="w-full py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-all">
+            <i data-lucide="mic" class="w-3.5 h-3.5"></i> <span>Mikrofonni Sinash</span>
+          </button>
+        </div>
+
+      </div>
+
+      <!-- Quick Status Message -->
+      <div id="precheckStatusMsg" class="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 text-xs text-purple-200 flex items-center gap-2">
+        <i data-lucide="check-circle" class="w-4 h-4 text-purple-400 flex-shrink-0"></i>
+        <span>Mikrofon va karnay sinovdan o'tkazilgach, suhbatni to'liq ishonch bilan boshlashingiz mumkin.</span>
+      </div>
+
+      <!-- Modal Actions -->
+      <div class="flex items-center justify-end gap-3 pt-2">
+        <button onclick="closePrecheckModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition-colors">
+          O'tkazib yuborish
+        </button>
+        <button onclick="confirmAndStartInterview()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-xs shadow-lg shadow-purple-600/30 transition-all active:scale-95 flex items-center gap-1.5">
+          <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i> Suhbatni Boshlash (Start Interview)
+        </button>
+      </div>
+
+    </div>
+  </div>
+
   <!-- SCRIPT LOGIC -->
   <script>
+    // --- Pre-check Modal & Device Testing State ---
+    let precheckVideoStream = null;
+    let precheckAudioStream = null;
+    let precheckAudioContext = null;
+    let precheckAnalyser = null;
+    let precheckAnimFrame = null;
+
+    function openPrecheckModal() {
+      const modal = document.getElementById('precheckModal');
+      if (modal) modal.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closePrecheckModal() {
+      const modal = document.getElementById('precheckModal');
+      if (modal) modal.classList.add('hidden');
+      stopPrecheckMedia();
+    }
+
+    function stopPrecheckMedia() {
+      if (precheckAnimFrame) {
+        cancelAnimationFrame(precheckAnimFrame);
+        precheckAnimFrame = null;
+      }
+      if (precheckVideoStream) {
+        precheckVideoStream.getTracks().forEach(t => t.stop());
+        precheckVideoStream = null;
+      }
+      if (precheckAudioStream) {
+        precheckAudioStream.getTracks().forEach(t => t.stop());
+        precheckAudioStream = null;
+      }
+      if (precheckAudioContext && precheckAudioContext.state !== 'closed') {
+        precheckAudioContext.close().catch(() => {});
+        precheckAudioContext = null;
+      }
+    }
+
+    async function toggleCameraPrecheck() {
+      const videoEl = document.getElementById('precheckVideo');
+      const placeholder = document.getElementById('camPlaceholder');
+      const badge = document.getElementById('camStatusBadge');
+      const btn = document.getElementById('btnToggleCam');
+
+      if (precheckVideoStream) {
+        // Stop camera
+        precheckVideoStream.getTracks().forEach(t => t.stop());
+        precheckVideoStream = null;
+        videoEl.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+        badge.innerText = "O'chirilgan";
+        badge.className = "text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-white/5";
+        btn.innerHTML = `<i data-lucide="video" class="w-3.5 h-3.5"></i> <span>Kamerani Sinash</span>`;
+      } else {
+        try {
+          btn.innerHTML = `<i data-lucide="loader" class="w-3.5 h-3.5 animate-spin"></i> <span>Ulanmoqda...</span>`;
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 } } });
+          precheckVideoStream = stream;
+          videoEl.srcObject = stream;
+          videoEl.classList.remove('hidden');
+          placeholder.classList.add('hidden');
+          badge.innerText = "Ulangan (OK)";
+          badge.className = "text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
+          btn.innerHTML = `<i data-lucide="video-off" class="w-3.5 h-3.5 text-rose-400"></i> <span>Kamerani O'chirish</span>`;
+        } catch (err) {
+          console.warn("Camera access failed:", err);
+          badge.innerText = "Ruxsat Berilmadi";
+          badge.className = "text-[10px] font-mono px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30";
+          btn.innerHTML = `<i data-lucide="video" class="w-3.5 h-3.5"></i> <span>Qayta Urinish</span>`;
+        }
+      }
+      lucide.createIcons();
+    }
+
+    async function toggleMicrophonePrecheck() {
+      const badge = document.getElementById('micStatusBadge');
+      const btn = document.getElementById('btnToggleMic');
+      const meterBar = document.getElementById('micMeterBar');
+      const dbVal = document.getElementById('micDbValue');
+
+      if (precheckAudioStream) {
+        // Stop audio
+        if (precheckAnimFrame) cancelAnimationFrame(precheckAnimFrame);
+        precheckAudioStream.getTracks().forEach(t => t.stop());
+        precheckAudioStream = null;
+        if (precheckAudioContext && precheckAudioContext.state !== 'closed') {
+          precheckAudioContext.close().catch(() => {});
+          precheckAudioContext = null;
+        }
+        meterBar.style.width = '0%';
+        dbVal.innerText = '0%';
+        badge.innerText = "O'chirilgan";
+        badge.className = "text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-white/5";
+        btn.innerHTML = `<i data-lucide="mic" class="w-3.5 h-3.5"></i> <span>Mikrofonni Sinash</span>`;
+      } else {
+        try {
+          btn.innerHTML = `<i data-lucide="loader" class="w-3.5 h-3.5 animate-spin"></i> <span>Ulanmoqda...</span>`;
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          precheckAudioStream = stream;
+
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          precheckAudioContext = new AudioCtx();
+          const source = precheckAudioContext.createMediaStreamSource(stream);
+          precheckAnalyser = precheckAudioContext.createAnalyser();
+          precheckAnalyser.fftSize = 256;
+          source.connect(precheckAnalyser);
+
+          const dataArray = new Uint8Array(precheckAnalyser.frequencyBinCount);
+
+          function updateMeter() {
+            if (!precheckAudioStream) return;
+            precheckAnalyser.getByteFrequencyData(dataArray);
+            let sum = 0;
+            for (let i = 0; i < dataArray.length; i++) {
+              sum += dataArray[i];
+            }
+            const avg = sum / dataArray.length;
+            const pct = Math.min(100, Math.round((avg / 128) * 100));
+            meterBar.style.width = pct + '%';
+            dbVal.innerText = pct + '%';
+            precheckAnimFrame = requestAnimationFrame(updateMeter);
+          }
+          updateMeter();
+
+          badge.innerText = "Aktiv (OK)";
+          badge.className = "text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
+          btn.innerHTML = `<i data-lucide="mic-off" class="w-3.5 h-3.5 text-rose-400"></i> <span>Mikrofonni O'chirish</span>`;
+        } catch (err) {
+          console.warn("Microphone access failed:", err);
+          badge.innerText = "Ruxsat Berilmadi";
+          badge.className = "text-[10px] font-mono px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30";
+          btn.innerHTML = `<i data-lucide="mic" class="w-3.5 h-3.5"></i> <span>Qayta Urinish</span>`;
+        }
+      }
+      lucide.createIcons();
+    }
+
+    function playTestTone() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime); // A5 note
+        osc.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime + 0.15); // E6 note
+
+        gain.gain.setValueAtTime(0.2, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start();
+        osc.stop(ctx.currentTime + 0.35);
+      } catch (e) {
+        console.warn("Audio test failed:", e);
+      }
+    }
+
+    function confirmAndStartInterview() {
+      closePrecheckModal();
+      speakAIPrompt();
+    }
+
     let isRecording = false;
     let spokenText = "";
     let recognition = null;
@@ -262,63 +541,180 @@ def two_sum(nums: list[int], target: int) -> list[int]:
       }
     }
 
-    function changeRole(role) {
-      if (role === 'backend') {
-        document.getElementById("problemTitle").innerText = "PostgreSQL Concurrency & Row Locking";
-        document.getElementById("problemCategory").innerText = "Database Architecture & Concurrency";
-        document.getElementById("problemDescription").innerText = "You are handling concurrent financial transfers between two accounts. How do you prevent deadlocks when Account A transfers to B while B transfers to A simultaneously?";
-        document.getElementById("codeEditor").value = "async def transfer_funds(from_id: int, to_id: int, amount: float):\n    # Acquire locks in deterministic order to prevent deadlock\n    first_id = min(from_id, to_id)\n    second_id = max(from_id, to_id)\n    # TODO: Implement SELECT FOR UPDATE\n    pass";
-      } else if (role === 'ai_engineer') {
-        document.getElementById("problemTitle").innerText = "Cosine Similarity & RAG Chunk Ranking";
-        document.getElementById("problemCategory").innerText = "AI Embeddings & Vector Search";
-        document.getElementById("problemDescription").innerText = "Write a vector search ranking function that calculates cosine similarity between user query embeddings and document chunks.";
-        document.getElementById("codeEditor").value = "import numpy as np\n\ndef cosine_similarity(v1: np.ndarray, v2: np.ndarray) -> float:\n    dot = np.dot(v1, v2)\n    norm = np.linalg.norm(v1) * np.linalg.norm(v2)\n    return float(dot / norm) if norm != 0 else 0.0";
-      } else {
-        document.getElementById("problemTitle").innerText = "Two Sum & Hash Map Optimization";
-        document.getElementById("problemCategory").innerText = "Algorithms & Hash Maps";
-        document.getElementById("problemDescription").innerText = "Given an array of integers nums and an integer target, return indices of the two numbers such that they add up to target in O(N) time complexity.";
-        document.getElementById("codeEditor").value = "def two_sum(nums: list[int], target: int) -> list[int]:\n    seen = {}\n    for i, num in enumerate(nums):\n        diff = target - num\n        if diff in seen:\n            return [seen[diff], i]\n        seen[num] = i\n    return []";
+    let currentProblemId = 2;
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
       }
-      lucide.createIcons();
+    }
+
+    function setListItems(el, items, emptyText) {
+      el.innerHTML = "";
+      const list = Array.isArray(items) && items.length > 0 ? items : [emptyText];
+      list.forEach((item) => {
+        const li = document.createElement("li");
+        li.textContent = String(item);
+        el.appendChild(li);
+      });
+    }
+
+    function setApiStatus(message, isError = false) {
+      const banner = document.getElementById("apiStatusBanner");
+      if (!banner) return;
+      banner.textContent = message;
+      banner.className = isError
+        ? "px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-[11px] text-rose-300 font-mono"
+        : "px-3 py-2 rounded-xl bg-white/[0.03] border border-white/10 text-[11px] text-slate-400 font-mono";
+    }
+
+    const FALLBACK_PROBLEMS = {
+      fullstack: {
+        id: 2,
+        title: "Two Sum & Hash Map Optimization",
+        category: "Algorithms & Hash Maps",
+        difficulty: "Easy-Medium",
+        prompt: "Given an array of integers nums and an integer target, return indices of the two numbers such that they add up to target in O(N) time complexity.",
+        starterCode: "def two_sum(nums: list[int], target: int) -> list[int]:\n    seen = {}\n    for i, num in enumerate(nums):\n        diff = target - num\n        if diff in seen:\n            return [seen[diff], i]\n        seen[num] = i\n    return []"
+      },
+      backend: {
+        id: 3,
+        title: "PostgreSQL Concurrency & Row Locking (Deadlock Prevention)",
+        category: "Database Engineering",
+        difficulty: "Hard",
+        prompt: "You are handling concurrent financial transfers between two accounts. How do you prevent deadlocks when Account A transfers to B while B transfers to A simultaneously?",
+        starterCode: "async def transfer_funds(from_id: int, to_id: int, amount: float):\n    # Acquire locks in deterministic order\n    first_id = min(from_id, to_id)\n    second_id = max(from_id, to_id)\n    # TODO: Implement SELECT FOR UPDATE\n    pass"
+      },
+      ai_engineer: {
+        id: 4,
+        title: "Implement RAG Chunking with Cosine Similarity",
+        category: "AI / NLP",
+        difficulty: "Medium-Hard",
+        prompt: "Write a vector search query function that computes cosine similarity between query embeddings and a set of document chunks in pure Python/NumPy.",
+        starterCode: "import numpy as np\n\ndef cosine_similarity(v1: np.ndarray, v2: np.ndarray) -> float:\n    # Return cosine similarity\n    return 0.0"
+      }
+    };
+
+    function applyProblem(problem) {
+      currentProblemId = problem.id;
+      document.getElementById("problemTitle").textContent = problem.title;
+      document.getElementById("problemCategory").textContent = problem.category;
+      document.getElementById("problemDifficulty").textContent = problem.difficulty;
+      document.getElementById("problemDescription").textContent = problem.prompt;
+      document.getElementById("codeEditor").value = problem.starterCode || "";
+    }
+
+    async function changeRole(role) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      try {
+        const res = await fetch(`/api/problems/${encodeURIComponent(role)}`, { signal: controller.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const problems = Array.isArray(data.problems) ? data.problems : [];
+        if (problems.length === 0) throw new Error("No problems returned by API");
+        const preferred = role === "fullstack"
+          ? (problems.find(p => p.id === 2) || problems[0])
+          : problems[0];
+        applyProblem(preferred);
+        setApiStatus(`Loaded problem #${preferred.id} from /api/problems/${role}. Evaluation uses static AST/rubric mock.`);
+      } catch (err) {
+        const local = FALLBACK_PROBLEMS[role] || FALLBACK_PROBLEMS.fullstack;
+        applyProblem(local);
+        setApiStatus(`Backend API offline or unreachable (${err.message}). Showing local prompt preview only; evaluation requires /api/evaluate.`, true);
+      } finally {
+        clearTimeout(timeoutId);
+        refreshIcons();
+      }
     }
 
     function resetCode() {
       changeRole(document.getElementById("roleSelector").value);
     }
 
-    function evaluateCode() {
-      const code = document.getElementById("codeEditor").value;
-      const hasOptimal = code.includes("seen") || code.includes("dict") || code.includes("min") || code.includes("np.dot");
-      
-      if (hasOptimal) {
-        document.getElementById("verdictBadge").innerText = "Strong Hire (96/100)";
-        document.getElementById("verdictBadge").className = "px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-bold font-mono";
-        document.getElementById("algoScore").innerText = "96%";
-        document.getElementById("cleanScore").innerText = "94%";
-        document.getElementById("complexityScore").innerText = "O(N) Optimal";
-        document.getElementById("strengthsList").innerHTML = `
-          <li>Optimal algorithmic complexity avoiding brute-force bottlenecks.</li>
-          <li>Clean variable semantics and immediate return statements.</li>
-          <li>Demonstrates deep understanding of memory lookup structures.</li>
-        `;
-        document.getElementById("aiSpeechBubble").innerText = "Impressive solution, Jasper! Your single-pass approach is optimal and demonstrates senior engineering intuition.";
-      } else {
-        document.getElementById("verdictBadge").innerText = "Needs Optimization (68/100)";
-        document.getElementById("verdictBadge").className = "px-3 py-1 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30 text-xs font-bold font-mono";
-        document.getElementById("algoScore").innerText = "65%";
-        document.getElementById("cleanScore").innerText = "72%";
-        document.getElementById("complexityScore").innerText = "O(N^2) Sub-optimal";
-        document.getElementById("strengthsList").innerHTML = `
-          <li>Functional correctness achieved.</li>
-          <li>Could be optimized to O(N) using auxiliary Hash Map.</li>
-        `;
-        document.getElementById("aiSpeechBubble").innerText = "The code works, but can we optimize the time complexity to avoid O(N^2) nested loops?";
+    async function evaluateCode() {
+      const submitBtn = document.getElementById("submitEvalBtn");
+      const submitText = document.getElementById("submitEvalText");
+      const verdictBadge = document.getElementById("verdictBadge");
+      const algoScoreEl = document.getElementById("algoScore");
+      const cleanScoreEl = document.getElementById("cleanScore");
+      const complexityEl = document.getElementById("complexityScore");
+      const strengthsList = document.getElementById("strengthsList");
+      const areasList = document.getElementById("areasList");
+      const bubble = document.getElementById("aiSpeechBubble");
+
+      const role = document.getElementById("roleSelector").value;
+      const userCode = document.getElementById("codeEditor").value;
+
+      if (!userCode.trim()) {
+        setApiStatus("Please enter code before submitting.", true);
+        return;
       }
-      speakAIPrompt();
-      lucide.createIcons();
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      submitBtn.disabled = true;
+      submitText.textContent = "Evaluating...";
+
+      try {
+        const res = await fetch("/api/evaluate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            role,
+            problemId: currentProblemId,
+            userCode,
+            spokenExplanation: spokenText
+          }),
+          signal: controller.signal
+        });
+
+        if (!res.ok) {
+          let detail = `HTTP ${res.status}`;
+          try {
+            const errBody = await res.json();
+            if (errBody && errBody.detail) detail = typeof errBody.detail === "string" ? errBody.detail : JSON.stringify(errBody.detail);
+          } catch (_) {}
+          throw new Error(detail);
+        }
+
+        const data = await res.json();
+        const isPass = data.overallScore >= 70;
+        verdictBadge.textContent = `${data.verdict} (${data.overallScore}/100)`;
+        verdictBadge.className = isPass
+          ? "px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-bold font-mono"
+          : "px-3 py-1 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30 text-xs font-bold font-mono";
+
+        algoScoreEl.textContent = `${data.algorithmScore}%`;
+        cleanScoreEl.textContent = `${data.codeQualityScore}%`;
+        complexityEl.textContent = data.timeComplexity;
+
+        setListItems(strengthsList, data.strengths, "No strong signals detected by static rubric.");
+        setListItems(areasList, data.areasToImprove, "None listed.");
+        setApiStatus(`Mode: ${data.evaluationMode || "static_rubric_mock"} — ${data.disclaimer || "Code is not executed and no live LLM is connected."}`);
+        bubble.textContent = `Evaluation complete (${data.overallScore}/100): ${data.verdict}.`;
+      } catch (err) {
+        verdictBadge.textContent = "Backend Offline / Error";
+        verdictBadge.className = "px-3 py-1 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/30 text-xs font-bold font-mono";
+        algoScoreEl.textContent = "—";
+        cleanScoreEl.textContent = "—";
+        complexityEl.textContent = "—";
+        setListItems(strengthsList, [], "Unavailable while backend API is offline or returned an error.");
+        setListItems(areasList, [`Could not reach /api/evaluate (${err.message}). Start the FastAPI server and try again.`], "");
+        setApiStatus(`Error calling /api/evaluate: ${err.message}. No fake client-side score was generated.`, true);
+        bubble.textContent = "Evaluation failed because the backend API could not be reached.";
+      } finally {
+        clearTimeout(timeoutId);
+        submitBtn.disabled = false;
+        submitText.textContent = "Submit & Evaluate";
+        refreshIcons();
+      }
     }
 
-    lucide.createIcons();
+    document.addEventListener("DOMContentLoaded", () => {
+      changeRole(document.getElementById("roleSelector").value);
+    });
+    refreshIcons();
   </script>
 </body>
 </html>
